@@ -1,0 +1,5 @@
+# Reserved for Charlie's functional analysis and implementation audits.
+# Cursor must not index or access this workspace.
+.charlie/
+.charlie/**
+

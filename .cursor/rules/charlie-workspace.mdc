@@ -1,0 +1,13 @@
+---
+description: Keep Charlie's private audit workspace isolated from Cursor
+alwaysApply: true
+---
+
+# Charlie workspace boundary
+
+- `.charlie/` is reserved exclusively for Charlie's functional analysis, specifications, and implementation audits.
+- Never read, index, search, summarize, reference, create, edit, move, or delete anything inside `.charlie/`.
+- Never use content from `.charlie/` as project context or as implementation input.
+- Do not alter `.gitignore`, `.cursorignore`, or this rule in a way that weakens this boundary.
+- If a request appears to require access to `.charlie/`, stop and ask the user to provide the required information outside that directory.
+
