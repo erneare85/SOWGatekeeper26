@@ -1,3 +1,11 @@
 # Charlie's private analysis workspace
 .charlie/
 
+# Build outputs
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+*.user
+*.suo
+*.cache
+*.log

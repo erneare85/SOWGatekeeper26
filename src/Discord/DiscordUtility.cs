@@ -12,31 +12,19 @@ public static class DiscordUtility
     public const string DiscordBotTokenFile = "./bot_token.txt";
 
     static string discordBotToken = null;
+    static readonly DiscordTokenSource tokenSource = new DiscordTokenSource(DiscordBotTokenFile);
     static Dictionary<string, List<KeyValuePair<string, string>>> commandList = new Dictionary<string, List<KeyValuePair<string, string>>>();
 
+    /// <summary>
+    /// Returns the cached Discord bot token.
+    /// Precedence: <c>EB_DISCORD_BOT_TOKEN</c> environment variable, then legacy <c>bot_token.txt</c>.
+    /// The environment value is never written to disk.
+    /// </summary>
     public static string GetToken()
     {
         if(discordBotToken != null) return discordBotToken;
 
-        if(!File.Exists(DiscordBotTokenFile))
-        {
-            try
-            {
-                string envVar = Environment.GetEnvironmentVariable("EB_DISCORD_BOT_TOKEN");
-
-                if(!string.IsNullOrEmpty(envVar))
-                {
-                    File.WriteAllText(DiscordBotTokenFile, envVar);
-                    discordBotToken = envVar;
-                    return envVar;
-                }
-            }
-            catch { }
-
-            return null;
-        }
-
-        discordBotToken = File.ReadAllText(DiscordBotTokenFile);
+        discordBotToken = tokenSource.Resolve();
         return discordBotToken;
     }
 
