@@ -137,15 +137,15 @@ public static class ServerUtility
             {}
         }
 
+        /// <summary>
+        /// Sends the add-user command to the server console. Propagates I/O failures to the caller.
+        /// </summary>
+        /// <param name="username">Project Zomboid username.</param>
+        /// <param name="password">Project Zomboid password for the server command only.</param>
         public static void AddUser(string username, string password)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("adduser \"{0}\" \"{1}\"", username, password));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            ServerProcess.StandardInput.WriteLine(string.Format("adduser \"{0}\" \"{1}\"", username, password));
+            ServerProcess.StandardInput.Flush();
         }
 
         public static void AddUserToWhiteList(string username)

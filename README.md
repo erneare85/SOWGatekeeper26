@@ -67,11 +67,28 @@ To complete this step and the next step, you must have remote access to your Win
 4. Rename the bat file you were using to start the server as `server.bat`. For example, if you were using `StartServer64.bat`, rename it as `server.bat`.
 
 #### Writing the Discord Bot Token Into File
+**Preferred method (recommended):** set the `EB_DISCORD_BOT_TOKEN` environment variable for the Windows account or service that runs the bot. The bot reads this value in memory only and **never** writes it to `bot_token.txt`.
+
+**Legacy fallback:** if the environment variable is not set, the bot reads the token from `bot_token.txt` in the bot directory (same behavior as older versions).
+
 1. Create an empty text file in the directory and name it `bot_token.txt` and open it.
 ![](https://github.com/erneare85/PZServerDiscordBot/blob/main/.github/images/setting%20up%20bot%20token/Screenshot_1.png)
 2. Paste the bot token that you saved while creating the Discord bot to the first line. (It will look like the picture below.)
 ![](https://github.com/erneare85/PZServerDiscordBot/blob/main/.github/images/setting%20up%20bot%20token/Screenshot_2.png)
 3. Save the file and close it.
+
+#### Sensitive files and permissions
+Restrict filesystem access so only the service/administrator account running the bot can read or write:
+- `bot_token.txt` (legacy token fallback)
+- `pzbot.log` (audit and error log)
+- `pzdiscordbot.conf` (bot settings)
+
+On Windows, use NTFS permissions to deny access to other users and groups that do not need to operate the bot.
+
+#### `!add_user` and passwords in Discord
+The `!add_user` command sends a Project Zomboid account password through Discord. After processing, the bot attempts to delete the original command message to reduce exposure in channel history. Deletion is best-effort: Discord permissions, retention policies, or failures may prevent removal.
+
+Even when deletion succeeds, the password may already have been observed by Discord clients, audit logs, notifications, or external integrations. Use a restricted administrative command channel and rotate passwords when exposure is suspected.
 
 Now all you need to do is run `SOWGatekeeper26.exe`. If you did set up everything correctly, the program will automatically run the Discord bot in the background and will show the Project Zomboid Server in the console. (Bot may not send the warning messages about the configuration if your Discord server's last created channel is not accessible by the bot. You can just type configuration commands regardless.)
 ![](https://github.com/erneare85/PZServerDiscordBot/blob/main/.github/images/bot%20demonstration/Screenshot_2.png)

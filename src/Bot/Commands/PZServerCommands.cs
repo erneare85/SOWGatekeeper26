@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 [RequireBotAdmin]
 public class PZServerCommands : ModuleBase<SocketCommandContext>
 {
+    private readonly AddUserCommandFlow addUserCommandFlow = new AddUserCommandFlow();
+
     [Command("server_cmd")]
     [Summary("Allows you to send inputs to the server console. (!server_cmd <text>)")]
     public async Task ServerCommand(params string[] strList)
@@ -214,10 +216,23 @@ public class PZServerCommands : ModuleBase<SocketCommandContext>
     [Summary("Adds a new user to the whitelist. (!add_user \"<username>\" \"<password>\")")]
     public async Task AddUser(string username, string password)
     {
-        ServerUtility.Commands.AddUser(username, password);
-        Logger.WriteLog(string.Format("[PZServerCommand - add_user] Caller: {0}, Params: {1}", Context.User.ToString(), username+","+password));
+        await addUserCommandFlow.ExecuteAsync(
+            Context.User.ToString(),
+            username,
+            password,
+            () => Context.Message.AddReactionAsync(EmojiList.GreenCheck),
+            () => Context.Message.AddReactionAsync(EmojiList.RedCross),
+            () => Context.Message.DeleteAsync(),
+            NotifyAddUserOperationFailureAsync);
+    }
 
-        await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
+    /// <summary>
+    /// Sends a safe Discord notice when add-user fails without exposing sensitive command data.
+    /// </summary>
+    private async Task NotifyAddUserOperationFailureAsync()
+    {
+        if (!ServerUtility.IsServerRunning())
+            await Context.Channel.SendMessageAsync(Localization.Get("warn_server_not_running"));
     }
 
     [Command("add_user_to_whitelist")]
