@@ -108,6 +108,7 @@
   "disc_cmd_initiate_restart_info_disc_msg": "Manual restart has been initiated. Server will be restarted in **{minutes} minute(s)**.",
   "disc_cmd_abort_restart_ok_server": "Upcoming restart has been aborted. Next restart will happen in {minutes} minutes.",
   "disc_cmd_abort_restart_ok_disc": "Upcoming restart has been aborted.",
+  "disc_cmd_restart_auxiliary_warning": "The restart schedule was updated, but the in-game announcement could not be delivered.",
   "disc_cmd_perk_info_no_result": "Couldn't find any perk log related to username **{username}**.",
   "disc_cmd_perk_info_result_title": "Perk Information of **{username}**:",
   "disc_cmd_bot_info_text": "**{bot_name}** — Discord bot for Project Zomboid dedicated servers (Windows). Source and releases: {repo_url}. If it helps you, consider leaving a :star: on the repo :relaxed:.",

@@ -38,6 +38,9 @@ public static class DiscordUtility
 
     public static SocketTextChannel GetTextChannelById(ulong id)
     {
+        if (Application.Client?.Guilds == null || Application.Client.Guilds.Count == 0)
+            return null;
+
         var guild = Application.Client.Guilds.ElementAt(0);
         if(guild == null) return null;
 

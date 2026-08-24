@@ -213,6 +213,9 @@ public static class Localization
         { "disc_cmd_lifecycle_unexpected_failure", "The server lifecycle operation failed unexpectedly. Check the bot log for details." },
         { "disc_cmd_lifecycle_operation_ok", "Server lifecycle operation completed." },
         { "disc_cmd_lifecycle_operation_cancelled", "The server lifecycle operation was cancelled before it could finish." },
+        { "disc_cmd_pz_invalid_input", "The command input is invalid." },
+        { "disc_cmd_pz_write_failed", "Could not send the server command. Check that the server process is still running." },
+        { "disc_cmd_pz_unexpected_failure", "The server command failed unexpectedly. Check the bot log for details." },
         { "disc_cmd_restart_server_ok_force_kill", "Server restarted after the previous instance required force-termination." },
         { "disc_cmd_restart_server_fail_after_force_kill", "The previous server instance was force-terminated, but the replacement could not be confirmed. Check the bot log for details." },
         { "sch_serverrestart_result_ok", "Scheduled server restart completed successfully." },
@@ -234,6 +237,7 @@ public static class Localization
         // -------- !abort_restart
         { "disc_cmd_abort_restart_ok_server", "Upcoming restart has been aborted. Next restart will happen in {minutes} minutes." },
         { "disc_cmd_abort_restart_ok_disc", "Upcoming restart has been aborted." },
+        { "disc_cmd_restart_auxiliary_warning", "The restart schedule was updated, but the in-game announcement could not be delivered." },
 
         // -------- !perk_info
         { "disc_cmd_perk_info_no_result", "Couldn't find any perk log related to username **{username}**." },

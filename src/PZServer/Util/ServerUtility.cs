@@ -66,252 +66,228 @@ public static class ServerUtility
 
     public static class Commands
     {
-        public static void ServerMsg(string message)
+        public static PzServerCommandResult ServerMsg(string message)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("servermsg \"{0}\"", message));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(message))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.server_msg",
+                string.Format("servermsg \"{0}\"", message));
         }
 
         public static void AddUser(string username, string password)
         {
-            ServerProcess.StandardInput.WriteLine(string.Format("adduser \"{0}\" \"{1}\"", username, password));
-            ServerProcess.StandardInput.Flush();
+            PzServerCommandResult result = PzServerCommandWriter.Current.WriteAddUser(username, password);
+            if (result.IsSuccess)
+                return;
+
+            if (result.TechnicalException != null)
+                throw result.TechnicalException;
+
+            throw new IOException("PZ adduser write failed with outcome " + result.Outcome);
         }
 
-        public static void AddUserToWhiteList(string username)
+        public static PzServerCommandResult AddUserToWhiteList(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("addusertowhitelist \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.add_user_to_whitelist",
+                string.Format("addusertowhitelist \"{0}\"", username));
         }
 
-        public static void RemoveUserFromWhiteList(string username)
+        public static PzServerCommandResult RemoveUserFromWhiteList(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("removeuserfromwhitelist \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.remove_user_from_whitelist",
+                string.Format("removeuserfromwhitelist \"{0}\"", username));
         }
 
-        public static void BanId(ulong id)
+        public static PzServerCommandResult BanId(ulong id)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("banid \"{0}\"", id.ToString()));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.ban_steamid",
+                string.Format("banid \"{0}\"", id));
         }
 
-        public static void UnbanId(ulong id)
+        public static PzServerCommandResult UnbanId(ulong id)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("unbanid \"{0}\"", id.ToString()));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.unban_steamid",
+                string.Format("unbanid \"{0}\"", id));
         }
 
-        public static void BanUser(string username)
+        public static PzServerCommandResult BanUser(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("banuser \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.ban_user",
+                string.Format("banuser \"{0}\"", username));
         }
 
-        public static void UnbanUser(string username)
+        public static PzServerCommandResult UnbanUser(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("unbanuser \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.unban_user",
+                string.Format("unbanuser \"{0}\"", username));
         }
 
-        public static void GrantAdmin(string username)
+        public static PzServerCommandResult GrantAdmin(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("grantadmin \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.make_admin",
+                string.Format("grantadmin \"{0}\"", username));
         }
 
-        public static void RemoveAdmin(string username)
+        public static PzServerCommandResult RemoveAdmin(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("removeadmin \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.remove_admin",
+                string.Format("removeadmin \"{0}\"", username));
         }
 
-        public static void KickUser(string username)
+        public static PzServerCommandResult KickUser(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("kickuser \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.kick_user",
+                string.Format("kickuser \"{0}\"", username));
         }
 
-        public static void StartRain()
+        public static PzServerCommandResult StartRain()
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine("startrain");
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.start_rain", "startrain");
         }
 
-        public static void StopRain()
+        public static PzServerCommandResult StopRain()
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine("stoprain");
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.stop_rain", "stoprain");
         }
 
-        public static void Teleport(string username1, string username2)
+        public static PzServerCommandResult Teleport(string username1, string username2)
         {
-            try
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username1)
+                || !PzCommandInputValidator.IsValidQuotedParameter(username2))
             {
-                ServerProcess.StandardInput.WriteLine(string.Format("teleport \"{0}\" \"{1}\"", username1, username2));
-                ServerProcess.StandardInput.Flush();
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
             }
-            catch(Exception)
-            {}
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.teleport",
+                string.Format("teleport \"{0}\" \"{1}\"", username1, username2));
         }
 
-        public static void AddItem(string username, string item)
+        public static PzServerCommandResult AddItem(string username, string item)
         {
-            try
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username)
+                || !PzCommandInputValidator.IsValidQuotedParameter(item))
             {
-                ServerProcess.StandardInput.WriteLine(string.Format("additem \"{0}\" \"{1}\"", username, item));
-                ServerProcess.StandardInput.Flush();
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
             }
-            catch(Exception)
-            {}
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.add_item",
+                string.Format("additem \"{0}\" \"{1}\"", username, item));
         }
 
-        public static void AddXP(string username, string perk, uint xp)
+        public static PzServerCommandResult AddXP(string username, string perk, uint xp)
         {
-            try
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username)
+                || !PzCommandInputValidator.IsValidQuotedParameter(perk))
             {
-                ServerProcess.StandardInput.WriteLine(string.Format("addxp \"{0}\" \"{1}={2}\"", username, perk, xp));
-                ServerProcess.StandardInput.Flush();
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
             }
-            catch(Exception)
-            {}
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.add_xp",
+                string.Format("addxp \"{0}\" \"{1}={2}\"", username, perk, xp));
         }
 
-        public static void Chopper()
+        public static PzServerCommandResult Chopper()
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine("chopper");
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.chopper", "chopper");
         }
 
-        public static void GodMode(string username)
+        public static PzServerCommandResult GodMode(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("godmode \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.godmode",
+                string.Format("godmode \"{0}\"", username));
         }
 
-        public static void Invisible(string username)
+        public static PzServerCommandResult Invisible(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("invisible \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.invisible",
+                string.Format("invisible \"{0}\"", username));
         }
 
-        public static void NoClip(string username)
+        public static PzServerCommandResult NoClip(string username)
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("noclip \"{0}\"", username));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            if (!PzCommandInputValidator.IsValidQuotedParameter(username))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.noclip",
+                string.Format("noclip \"{0}\"", username));
         }
 
-        public static void ShowOptions()
+        public static PzServerCommandResult ShowOptions()
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("showoptions"));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.show_options", "showoptions");
         }
 
-        public static void ReloadOptions()
+        public static PzServerCommandResult ReloadOptions()
         {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine(string.Format("reloadoptions"));
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.reload_options", "reloadoptions");
         }
 
-        public static void ChangeOption(string option, string newOption)
+        public static PzServerCommandResult ChangeOption(string option, string newOption)
         {
-            try
+            if (!PzCommandInputValidator.IsValidOptionName(option)
+                || !PzCommandInputValidator.IsValidQuotedParameter(newOption))
             {
-                ServerProcess.StandardInput.WriteLine(string.Format("changeoption {0} \"{1}\"", option, newOption));
-                ServerProcess.StandardInput.Flush();
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
             }
-            catch (Exception)
-            {}
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand(
+                "pz.change_option",
+                string.Format("changeoption {0} \"{1}\"", option, newOption));
+        }
+
+        /// <summary>
+        /// Writes a generic server command while rejecting control-character injection.
+        /// </summary>
+        public static PzServerCommandResult ServerCommand(string commandText)
+        {
+            if (!PzCommandInputValidator.IsValidServerCommandText(commandText))
+                return new PzServerCommandResult(PzServerCommandOutcome.InvalidInput);
+
+            return PzServerCommandWriter.Current.WriteFormattedCommand("pz.server_cmd", commandText);
         }
     }
 }

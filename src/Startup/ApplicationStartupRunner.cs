@@ -45,24 +45,43 @@ public sealed class ApplicationStartupRunner
     /// </summary>
     public async Task<int> RunAsync(StartupPreflightOptions options, CancellationToken cancellationToken = default)
     {
-        StartupPreflightResult preflight = preflightCoordinator.Run(options ?? new StartupPreflightOptions());
-        if (preflight.State == StartupPreflightState.Fatal)
+        using (OperationCorrelationContext.BeginScope("startup", "application_startup"))
         {
-            StartupReporter.ReportPreflight(preflight);
-            return (int)preflight.ExitCode.GetValueOrDefault(StartupExitCode.UnexpectedFailure);
-        }
-
-        StartupReporter.ReportPreflight(preflight);
-        using (CancellationTokenSource linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, exitCodeSource.Token))
-        {
-            try
+            StartupPreflightResult preflight = preflightCoordinator.Run(options ?? new StartupPreflightOptions());
+            if (preflight.State == StartupPreflightState.Fatal)
             {
-                return await runtimeHost.RunAsync(preflight, linkedCts.Token);
+                StartupReporter.ReportPreflight(preflight);
+                OperationAuditLogger.TryLogOperationOutcome(
+                    "application_startup",
+                    "failed",
+                    "startup",
+                    preflight.ExitCode?.ToString());
+                return (int)preflight.ExitCode.GetValueOrDefault(StartupExitCode.UnexpectedFailure);
             }
-            catch (Exception ex)
+
+            StartupReporter.ReportPreflight(preflight);
+            using (CancellationTokenSource linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, exitCodeSource.Token))
             {
-                StartupReporter.ReportUnexpected(ex);
-                return (int)StartupExitCode.UnexpectedFailure;
+                try
+                {
+                    int exitCode = await runtimeHost.RunAsync(preflight, linkedCts.Token);
+                    OperationAuditLogger.TryLogOperationOutcome(
+                        "application_startup",
+                        exitCode == (int)StartupExitCode.Success ? "succeeded" : "failed",
+                        "startup",
+                        exitCode == (int)StartupExitCode.Success ? null : exitCode.ToString());
+                    return exitCode;
+                }
+                catch (Exception ex)
+                {
+                    StartupReporter.ReportUnexpected(ex);
+                    OperationAuditLogger.TryLogOperationOutcome(
+                        "application_startup",
+                        "failed",
+                        "startup",
+                        StartupExitCode.UnexpectedFailure.ToString());
+                    return (int)StartupExitCode.UnexpectedFailure;
+                }
             }
         }
     }

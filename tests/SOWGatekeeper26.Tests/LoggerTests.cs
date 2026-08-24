@@ -18,6 +18,7 @@ public class LoggerTests : IDisposable
     public void Dispose()
     {
         Logger.LogFile = originalLogFile;
+        LoggerCore.ResetForTests();
 
         if (Directory.Exists(tempDirectory))
             Directory.Delete(tempDirectory, recursive: true);

@@ -66,6 +66,12 @@ public sealed class ServerLifecycleDiscordPresenter
                 "[PZServerCommand - " + logContext + "] Channel message failed.",
                 logAuxiliaryFailure);
         }
+
+        OperationAuditLogger.TryLogOperationOutcome(
+            logContext,
+            result.IsSuccess ? "succeeded" : "failed",
+            "discord_command",
+            result.IsSuccess ? null : result.Outcome.ToString());
     }
 
     /// <summary>

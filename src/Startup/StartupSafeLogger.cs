@@ -16,12 +16,17 @@ public static class StartupSafeLogger
     public static void LogTechnical(Exception exception, string diagnosticCode, string fieldOrComponent, string context)
     {
         string exceptionType = exception?.GetType().FullName ?? "Unknown";
+        OperationCorrelationScope scope = OperationCorrelationContext.Current;
+        string correlationSuffix = scope == null
+            ? string.Empty
+            : " correlation_id=" + scope.CorrelationId;
         string safeLine = string.Format(
-            "[Startup] {0} code={1} component={2} exceptionType={3}",
+            "[Startup] {0} code={1} component={2} exceptionType={3}{4}",
             context,
             diagnosticCode ?? "unknown",
             fieldOrComponent ?? string.Empty,
-            exceptionType);
+            exceptionType,
+            correlationSuffix);
 
         try
         {

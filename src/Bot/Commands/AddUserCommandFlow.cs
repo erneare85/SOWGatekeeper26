@@ -74,6 +74,12 @@ public sealed class AddUserCommandFlow
             catch (Exception ex)
             {
                 operationException = ex;
+                OperationAuditLogger.TryLogOperationOutcome(
+                    "add_user",
+                    "write_failed",
+                    "discord_command",
+                    "WriteFailed",
+                    callerDisplay);
                 await RunAuxiliaryStepAsync(addFailureReactionAsync, "Failure reaction failed.");
                 SafeLogOperationFailure(ex, ServerWriteFailureContext, password);
                 await RunAuxiliaryStepAsync(notifyOperationFailureAsync, "Operation failure notice failed.");
@@ -81,6 +87,13 @@ public sealed class AddUserCommandFlow
 
             if (succeeded)
             {
+                OperationAuditLogger.TryLogOperationOutcome(
+                    "add_user",
+                    "succeeded",
+                    "discord_command",
+                    null,
+                    callerDisplay);
+
                 try
                 {
                     writeAuditLog(BuildAuditMessage(callerDisplay, username));

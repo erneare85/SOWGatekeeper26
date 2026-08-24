@@ -5,9 +5,12 @@ public static class Logger
 {
     public static string LogFile { get; set; } = ".\\pzbot.log";
 
+    /// <summary>
+    /// Returns the ISO-8601 timestamp used by the logger core.
+    /// </summary>
     public static string GetLoggingDate()
     {
-        return DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+        return DateTimeOffset.Now.ToString("o");
     }
 
     /// <summary>
@@ -17,10 +20,7 @@ public static class Logger
     /// <param name="knownSecrets">Optional secret literals to redact from the message.</param>
     public static void WriteLog(string text, params string[] knownSecrets)
     {
-        string sanitizedText = SecretSanitizer.RedactKnownSecrets(text, knownSecrets);
-        var file = File.AppendText(LogFile);
-        file.WriteLine("["+GetLoggingDate()+"] " + sanitizedText);
-        file.Close();
+        LoggerCore.AppendTextLine(LogFile, text, knownSecrets);
     }
 
     /// <summary>
@@ -29,21 +29,36 @@ public static class Logger
     /// <param name="ex">Exception to record.</param>
     /// <param name="additional_msg">Optional extra context.</param>
     /// <param name="knownSecrets">Optional secret literals to redact from logged text.</param>
-    public static void LogException(Exception ex, string additional_msg="", params string[] knownSecrets)
+    public static void LogException(Exception ex, string additional_msg = "", params string[] knownSecrets)
     {
-        string stackTrace = ex.StackTrace == null ? "(none)" : ex.StackTrace.Trim();
-        string message = SecretSanitizer.RedactKnownSecrets(ex.Message, knownSecrets);
-        string extra = SecretSanitizer.RedactKnownSecrets(additional_msg, knownSecrets);
+        LoggerCore.AppendException(LogFile, ex, additional_msg, knownSecrets);
+    }
 
-        string ex_msg = "\n---------------\n" +
-                        "Exception: "+ex.GetType().FullName +
-                        "\nMessage: "+message +
-                        "\nStack trace: "+stackTrace +
-                        "\nDate: "+ GetLoggingDate() +
-                        "\nBot: "+ Application.BotDisplayName +
-                        "\nBot Version: "+ Application.BotVersion +
-                        (extra != "" ? "\n"+extra : "") +
-                        "\n---------------\n";
-        File.AppendAllText(LogFile, ex_msg);
+    /// <summary>
+    /// Best-effort logging that never throws to callers.
+    /// </summary>
+    public static void TryWriteLog(string text, params string[] knownSecrets)
+    {
+        try
+        {
+            WriteLog(text, knownSecrets);
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>
+    /// Best-effort exception logging that never throws to callers.
+    /// </summary>
+    public static void TryLogException(Exception ex, string additionalMessage = "", params string[] knownSecrets)
+    {
+        try
+        {
+            LogException(ex, additionalMessage, knownSecrets);
+        }
+        catch
+        {
+        }
     }
 }
