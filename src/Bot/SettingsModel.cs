@@ -31,6 +31,10 @@ namespace Settings
         public bool NonPublicModLogging = false;
     }
 
+    public class ServerLifecycleSettings : global::ServerLifecycleSettings
+    {
+    }
+
     public class BotSettings
     {
         [JsonIgnore]
@@ -47,6 +51,7 @@ namespace Settings
         public ServerLogParserSettings ServerLogParserSettings = new ServerLogParserSettings();
         public ServerScheduleSettings  ServerScheduleSettings  = new ServerScheduleSettings();
         public BotFeatureSettings      BotFeatureSettings      = new BotFeatureSettings();
+        public ServerLifecycleSettings ServerLifecycleSettings = new ServerLifecycleSettings();
 
         public Localization.LocalizationInfo LocalizationInfo = null;
 

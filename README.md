@@ -14,6 +14,7 @@
   * [Writing the Discord Bot Token Into File](#writing-the-discord-bot-token-into-file)
     * [Warning](#warning)
 * [Bot Configuration](#bot-configuration)
+  * [Server lifecycle](#server-lifecycle)
 * [Bot Commands](#bot-commands)
   * [Public Channel](#public-channel)
   * [Command Channel](#command-channel)
@@ -106,6 +107,25 @@ If the bot doesn't respond to any commands, that could mean two things: <br>
 This bot uses 3 different channels to operate. The first channel is the public channel, where users can interact with the bot.  The second channel is the command channel, which must be set to be only visible to server admins. This channel is used for executing server management and bot configuration commands. The third channel is the log channel. There aren't any commands to execute in this channel, and it's set for the bot to announce stuff. After the bot launches for the first time (or not configured), it will ask you to configure the mentioned three channels using the `!set_command_channel`, `!set_log_channel` and `!set_public_channel` commands. Those commands are very easy to use. Just reply to any channel with the tag of the channel you want the bot to be configured in. For example: `!set_public_channel #bot-public`
 
 ![Bot Configuration Example](https://github.com/erneare85/PZServerDiscordBot/blob/main/.github/images/bot%20demonstration/Screenshot_1.png)
+
+### Server lifecycle
+Start, save, stop and restart operations are coordinated by a single lifecycle manager with mutual exclusion. Discord commands (`!start_server`, `!stop_server`, `!restart_server`, `!save_server`), scheduled restarts, auto-start and the initial auto-start on launch all use the same coordinator and report success or failure only after the real outcome is known.
+
+Settings are stored in `pzdiscordbot.conf` under `ServerLifecycleSettings`:
+
+| Setting | Default | Unit | Description |
+| --- | --- | --- | --- |
+| `GracefulStopTimeoutSeconds` | `120` | seconds | Time to wait for the captured process to exit after `save` and `quit` are sent. Range: 1–3600. |
+| `StartConfirmationSeconds` | `15` | seconds | After launching `server.bat`, the process must remain alive for this window before start is considered successful. Range: 1–300. |
+| `EnableForceKillOnStopTimeout` | `false` | boolean | When `true`, a stop that exceeds the graceful timeout escalates to force-kill of the captured instance. When `false`, the bot reports a timeout and leaves the process running. |
+
+**Start confirmation** only checks that the OS process stays alive; it does not wait for the game server to finish loading or accept players.
+
+**Stop** always sends `save` then `quit` to the captured instance. `!save_server` only confirms that the `save` command was written and flushed; it does not wait for an in-game persistence acknowledgement.
+
+**Force-kill is opt-in.** If `EnableForceKillOnStopTimeout` is `false` and the server ignores `quit`, the bot reports a stop timeout, keeps tracking the live instance, and blocks another start until that instance is gone. In that case, stop the process manually or enable force-kill.
+
+Invalid persisted values are normalized back to the defaults above on each operation.
 
 # Bot Commands
 The **!help** command can be used in any of the configured 3 channels, which the bot will respond to with the available command list for *that channel*.

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 public class PZServerCommands : ModuleBase<SocketCommandContext>
 {
     private readonly AddUserCommandFlow addUserCommandFlow = new AddUserCommandFlow();
+    private readonly ServerLifecycleDiscordPresenter lifecyclePresenter = new ServerLifecycleDiscordPresenter();
 
     [Command("server_cmd")]
     [Summary("Allows you to send inputs to the server console. (!server_cmd <text>)")]
@@ -44,67 +45,30 @@ public class PZServerCommands : ModuleBase<SocketCommandContext>
     [Summary("Starts the server. (!start_server)")]
     public async Task StartServer()
     {
-        if(ServerUtility.IsServerRunning())
-        {
-            await Context.Message.AddReactionAsync(EmojiList.RedCross);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_start_server_warn_running"));
-        }
-        else if(ServerBackupCreator.IsRunning)
-        {
-            await Context.Message.AddReactionAsync(EmojiList.RedCross);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_start_server_warn_backup"));
-        }
-        else
-        {
-            ServerUtility.ServerProcess = ServerUtility.Commands.StartServer();
-            
-            Logger.WriteLog(string.Format("[PZServerCommand - start_server] Caller: {0}", Context.User.ToString()));
-            await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_start_server_ok"));
-        }
+        ServerLifecycleResult result = await ServerUtility.Lifecycle.StartAsync();
+        await PresentLifecycleResultAsync(result, "start", "start_server");
+        if (result.IsSuccess)
+            TryWriteLifecycleAuditLog("start_server", Context.User.ToString());
     }
 
     [Command("stop_server")]
     [Summary("Saves and stops the server. (!stop_server)")]
     public async Task StopServer()
     {
-        if(!ServerUtility.IsServerRunning())
-        {
-            await Context.Message.AddReactionAsync(EmojiList.RedCross);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_stop_server_warn"));
-            return;
-        }
-
-        ServerUtility.Commands.StopServer();
-        Logger.WriteLog(string.Format("[PZServerCommand - stop_server] Caller: {0}", Context.User.ToString()));
-
-        await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
+        ServerLifecycleResult result = await ServerUtility.Lifecycle.StopAsync();
+        await PresentLifecycleResultAsync(result, "stop", "stop_server");
+        if (result.IsSuccess)
+            TryWriteLifecycleAuditLog("stop_server", Context.User.ToString());
     }
 
     [Command("restart_server")]
     [Summary("Restarts the server. (!restart_server)")]
     public async Task RestartServer()
     {
-        if(ServerUtility.IsServerRunning())
-        {
-            Logger.WriteLog(string.Format("[PZServerCommand - restart_server] Caller: {0}", Context.User.ToString()));
-            
-            await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_restart_server_ok"));
-
-            await StopServer();
-
-            while(ServerUtility.IsServerRunning())
-                await Task.Delay(250);
-
-            await StartServer();
-        }
-        else
-        {
-            await Context.Message.AddReactionAsync(EmojiList.RedCross);
-            await Context.Channel.SendMessageAsync(Localization.Get("warn_server_not_running"));
-            return;
-        }
+        ServerLifecycleResult result = await ServerUtility.Lifecycle.RestartAsync();
+        await PresentLifecycleResultAsync(result, "restart", "restart_server");
+        if (result.IsSuccess)
+            TryWriteLifecycleAuditLog("restart_server", Context.User.ToString());
     }
 
     [Command("initiate_restart")]
@@ -167,10 +131,34 @@ public class PZServerCommands : ModuleBase<SocketCommandContext>
     [Summary("Saves the current world. (!save_server)")]
     public async Task SaveServer()
     {
-        ServerUtility.Commands.SaveServer();
-        Logger.WriteLog(string.Format("[PZServerCommand - save_server] Caller: {0}", Context.User.ToString()));
+        ServerLifecycleResult result = await ServerUtility.Lifecycle.SaveAsync();
+        await PresentLifecycleResultAsync(result, "save", "save_server");
+        if (result.IsSuccess)
+            TryWriteLifecycleAuditLog("save_server", Context.User.ToString());
+    }
 
-        await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
+    /// <summary>
+    /// Writes lifecycle audit logs without letting logger failures escape to Discord command handling.
+    /// </summary>
+    private void TryWriteLifecycleAuditLog(string commandName, string callerDisplay)
+    {
+        ServerLifecycleAuxiliarySupport.TryRun(
+            () => Logger.WriteLog(string.Format("[PZServerCommand - {0}] Caller: {1}", commandName, callerDisplay)),
+            "lifecycle audit logging");
+    }
+
+    /// <summary>
+    /// Presents a verified lifecycle result to Discord without anticipating success.
+    /// </summary>
+    private Task PresentLifecycleResultAsync(ServerLifecycleResult result, string operation, string logContext)
+    {
+        return lifecyclePresenter.PresentAsync(
+            result,
+            operation,
+            () => Context.Message.AddReactionAsync(EmojiList.GreenCheck),
+            () => Context.Message.AddReactionAsync(EmojiList.RedCross),
+            message => Context.Channel.SendMessageAsync(message),
+            logContext);
     }
 
     [Command("perk_info")]

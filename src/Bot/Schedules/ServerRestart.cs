@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 
 public static partial class Schedules
 {
+    private static readonly ServerRestartScheduleFlow serverRestartScheduleFlow = new ServerRestartScheduleFlow();
+
     public static async Task ServerRestart(List<object> args)
     {
         if(Application.BotSettings.ServerScheduleSettings.ServerRestartScheduleType.ToLower() == "time"
@@ -14,28 +16,27 @@ public static partial class Schedules
             return;
         }
 
-        bool isServerRunning = ServerUtility.IsServerRunning();
-        var  publicChannel   = DiscordUtility.GetTextChannelById(Application.BotSettings.PublicChannelId);
-        var  logChannel      = DiscordUtility.GetTextChannelById(Application.BotSettings.LogChannelId);
+        var logChannel = DiscordUtility.GetTextChannelById(Application.BotSettings.LogChannelId);
+        var publicChannel = DiscordUtility.GetTextChannelById(Application.BotSettings.PublicChannelId);
 
-        if(logChannel != null)
+        var context = new ServerRestartScheduleContext
         {
-            if(isServerRunning)
-                await logChannel.SendMessageAsync(Localization.Get("sch_serverrestart_restart_text"));
-            else
-                await logChannel.SendMessageAsync(Localization.Get("sch_serverrestart_server_not_running"));
-        }
+            IsServerRunning = ServerUtility.IsServerRunning,
+            RestartAsync = () => ServerUtility.Lifecycle.RestartAsync(),
+            SuspendInterval = () => Scheduler.GetItem("ServerRestart")?.UpdateInterval(999999999),
+            RestoreInterval = ServerUtility.ResetServerRestartInterval,
+            Localize = key => Localization.Get(key),
+            SendLogChannelMessageAsync = message => logChannel != null
+                ? logChannel.SendMessageAsync(message)
+                : Task.CompletedTask,
+            SendPublicChannelMessageAsync = message => publicChannel != null
+                ? publicChannel.SendMessageAsync(message)
+                : Task.CompletedTask,
+            WriteLog = message => Logger.WriteLog(message),
+            LogTechnicalException = (exception, contextMessage) => Logger.LogException(exception, contextMessage),
+            LogAuxiliaryFailure = message => Logger.WriteLog(message)
+        };
 
-        if(publicChannel != null)
-        {
-            if(isServerRunning)
-                await publicChannel.SendMessageAsync(Localization.Get("sch_serverrestart_restart_text"));
-        }
-        
-        Logger.WriteLog(string.Format("[Server Restart Schedule] Restarting server if it is running. (Is server running: {0})", isServerRunning.ToString()));
-        
-        // Prevent this schedule to run continously until it's interval reset in the call to StartServer().
-        Scheduler.GetItem("ServerRestart")?.UpdateInterval(999999999);
-        if(isServerRunning) ServerUtility.Commands.RestartServer();
+        await serverRestartScheduleFlow.ExecuteAsync(context);
     }
 }

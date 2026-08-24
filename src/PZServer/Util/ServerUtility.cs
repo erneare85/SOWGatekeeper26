@@ -5,18 +5,19 @@ using System.Threading;
 
 public static class ServerUtility
 {
-    private const string  serverFile    = ".\\server.bat";
+    private const string serverFile = ".\\server.bat";
     public static Process ServerProcess = null;
     public static bool AbortNextTimedServerRestart = false;
+    public static readonly ServerLifecycleCoordinator Lifecycle = new ServerLifecycleCoordinator();
 
     public static bool CanStartServer()
     {
-        return !IsServerRunning() && !ServerBackupCreator.IsRunning;
+        return !Lifecycle.IsServerRunning() && !ServerBackupCreator.IsRunning;
     }
 
     public static bool IsServerRunning()
     {
-        return ServerProcess != null && !ServerProcess.HasExited;
+        return Lifecycle.IsServerRunning();
     }
     
     public static string GetServerConfigIniFilePath()
@@ -76,72 +77,6 @@ public static class ServerUtility
             {}
         }
 
-        public static Process StartServer()
-        {
-            if(CanStartServer())
-            {
-                // Set server restart interval value back to the value defined in settings just in case of some function
-                // updated the default interval value for earlier restart.
-                ResetServerRestartInterval();
-
-                ProcessStartInfo startInfo = new ProcessStartInfo(serverFile)
-                {
-                    RedirectStandardInput = true,
-                    UseShellExecute = false
-                };
-
-                ServerProcess = new Process
-                {
-                    StartInfo = startInfo
-                };
-                ServerProcess.Start();
-            }
-
-            return ServerProcess;
-        }
-
-        public static void StopServer()
-        {
-            SaveServer();
-
-            try
-            {
-                ServerProcess.StandardInput.WriteLine("quit");
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception)
-            {}
-        }
-
-        public static void RestartServer()
-        {
-            if(IsServerRunning())
-            {
-                StopServer();
-
-                while(IsServerRunning())
-                    Thread.Sleep(250);
-
-                StartServer();
-            }
-        }
-
-        public static void SaveServer()
-        {
-            try
-            {
-                ServerProcess.StandardInput.WriteLine("save");
-                ServerProcess.StandardInput.Flush();
-            }
-            catch(Exception) 
-            {}
-        }
-
-        /// <summary>
-        /// Sends the add-user command to the server console. Propagates I/O failures to the caller.
-        /// </summary>
-        /// <param name="username">Project Zomboid username.</param>
-        /// <param name="password">Project Zomboid password for the server command only.</param>
         public static void AddUser(string username, string password)
         {
             ServerProcess.StandardInput.WriteLine(string.Format("adduser \"{0}\" \"{1}\"", username, password));

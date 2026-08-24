@@ -98,7 +98,7 @@ public static class Application
     #if !DEBUG
         if (BotSettings.BotFeatureSettings.AutoServerStart)
         {
-            ServerUtility.ServerProcess = ServerUtility.Commands.StartServer();
+            await InitialAutoStartSupport.RunIfEnabledAsync(BotSettings.BotFeatureSettings.AutoServerStart);
         }
     #endif
 
