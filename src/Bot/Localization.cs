@@ -37,6 +37,7 @@ public static class Localization
 
     public const string ScheduleName = "LocalizationVersionChecker";
     public const string LocalizationPath = "./localization/";
+    private static string runtimeLocalizationDirectory = LocalizationPath;
     private const string exportPath = "../../../localization/";
     
     private const string localizationDirURL  = "https://raw.githubusercontent.com/erneare85/PZServerDiscordBot/main/localization/";
@@ -324,18 +325,41 @@ public static class Localization
     
     public static void Load()
     {
-        if(Application.BotSettings.LocalizationInfo != null)
+        LoadValidatedSelection();
+    }
+
+    /// <summary>
+    /// Sets the runtime localization directory validated during preflight.
+    /// </summary>
+    public static void SetRuntimeLocalizationDirectory(string localizationDirectory)
+    {
+        runtimeLocalizationDirectory = string.IsNullOrWhiteSpace(localizationDirectory)
+            ? LocalizationPath
+            : localizationDirectory;
+    }
+
+    /// <summary>
+    /// Loads the selected localization after preflight validation succeeded.
+    /// </summary>
+    public static void LoadValidatedSelection(string validatedLocalizationFilePath = null)
+    {
+        localization = null;
+        if (!string.IsNullOrEmpty(validatedLocalizationFilePath))
         {
-            try
-            {
-                string localizationFile = $"{LocalizationPath}{Application.BotSettings.LocalizationInfo.File}";
-                localization = JObject.Parse(File.ReadAllText(localizationFile)).ToObject<Dictionary<string, string>>();
-            }
-            catch(Exception ex) 
-            {
-                Logger.LogException(ex, "Localization.Load()");    
-            }
+            localization = JObject.Parse(File.ReadAllText(validatedLocalizationFilePath)).ToObject<Dictionary<string, string>>();
+            return;
         }
+
+        if (Application.BotSettings?.LocalizationInfo == null)
+            return;
+
+        LocalizationPathResolutionResult pathResult = LocalizationPathResolver.Resolve(
+            runtimeLocalizationDirectory,
+            Application.BotSettings.LocalizationInfo.File);
+        if (!pathResult.IsSuccess)
+            throw new InvalidOperationException("Localization path was not validated during preflight.");
+
+        localization = JObject.Parse(File.ReadAllText(pathResult.ValidatedFilePath)).ToObject<Dictionary<string, string>>();
     }
 
     public static async Task CheckUpdate()

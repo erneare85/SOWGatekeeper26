@@ -15,6 +15,7 @@
     * [Warning](#warning)
 * [Bot Configuration](#bot-configuration)
   * [Server lifecycle](#server-lifecycle)
+  * [Validated startup and exit codes](#validated-startup-and-exit-codes)
 * [Bot Commands](#bot-commands)
   * [Public Channel](#public-channel)
   * [Command Channel](#command-channel)
@@ -126,6 +127,69 @@ Settings are stored in `pzdiscordbot.conf` under `ServerLifecycleSettings`:
 **Force-kill is opt-in.** If `EnableForceKillOnStopTimeout` is `false` and the server ignores `quit`, the bot reports a stop timeout, keeps tracking the live instance, and blocks another start until that instance is gone. In that case, stop the process manually or enable force-kill.
 
 Invalid persisted values are normalized back to the defaults above on each operation.
+
+### Validated startup and exit codes
+
+Before connecting to Discord, starting schedules or auto-starting the PZ server, the bot runs a **preflight** pipeline:
+
+1. Load `pzdiscordbot.conf` safely (create defaults if missing).
+2. Validate the selected localization file (default localization needs no file).
+3. Resolve the Discord token in memory only (`EB_DISCORD_BOT_TOKEN` or legacy `bot_token.txt`).
+4. Read `server.bat` **read-only** and derive the Project Zomboid user-home path. If `-Duser.home` is absent, the bot uses `%UserProfile%\\Zomboid\\` (the historical default).
+5. Validate settings structure, schedule values, lifecycle ranges and channel IDs.
+
+#### Startup states
+
+| State | Meaning | Discord | Schedules / auto-start | `info_bot_started` |
+| --- | --- | --- | --- | --- |
+| **Valid** | Configuration complete | Connected | Enabled | Sent to log channel |
+| **SetupRequired** | First run or channel IDs still zero | Connected for setup commands only | Disabled | Not sent |
+| **Fatal** | Unrecoverable configuration/environment error | Not started | Disabled | Not sent |
+
+In **SetupRequired** mode, complete channel setup with `!set_command_channel`, `!set_log_channel` and `!set_public_channel`, then **restart the bot** to enter operational mode.
+
+#### Exit codes
+
+| Code | Name | Typical cause | Recovery |
+| --- | --- | --- | --- |
+| `0` | Success | Normal shutdown | — |
+| `1` | ConfigurationFatal | Invalid or unreadable `pzdiscordbot.conf` | Fix JSON/fields reported on `stderr` |
+| `2` | EnvironmentInvalid | Missing/unreadable `server.bat` or PZ home path | Rename your server launcher to `server.bat`; run PZ once manually if folders are missing |
+| `3` | TokenMissingOrUnreadable | Token absent or unreadable | Set `EB_DISCORD_BOT_TOKEN` or fix `bot_token.txt` permissions |
+| `4` | LocalizationInvalid | Selected localization file missing or corrupt | Fix `LocalizationInfo` or switch to default with `!localization default` after recovery |
+| `5` | DiscordAuthenticationFailed | Login/start failed | Verify token and bot intents |
+| `6` | UnexpectedFailure | Unhandled startup error | Check `pzbot.log` |
+| `7` | DiscordReadyTimedOut | Ready event not received before timeout | Check network, intents and restart |
+| `8` | DiscordChannelEnvironmentInvalid | Connected but no guild or no text channels for onboarding | Invite bot to a guild with text channels |
+
+Diagnostics are written to `stderr` and logged best-effort to `pzbot.log`. **The Discord token never appears in diagnostics, console output or logs.**
+
+#### Debug builds and localization export
+
+Normal **Debug** builds run the same validated preflight and startup pipeline as Release (auto-start of the PZ server may remain disabled in Debug).
+
+To export the default localization file without starting the bot, build with the explicit MSBuild property:
+
+```bash
+dotnet build src/SOWGatekeeper26.csproj -p:ExportLocalization=true
+```
+
+That defines `EXPORT_DEFAULT_LOCALIZATION` and runs export-only mode on startup.
+
+#### `server.bat` (read-only)
+
+- The bot **does not modify** `server.bat` (no `pause` removal, no timestamp changes).
+- A `pause` line produces a **warning** only; remove it manually if startup hangs.
+- When `-Duser.home` is present and valid, it overrides the default path; when absent, the bot uses `%UserProfile%\\Zomboid\\`.
+- Multiple different `-Duser.home` values are treated as a fatal ambiguity error.
+- The bot derives `ServerPath.BasePath` only after successful validation.
+
+#### Minimum fields for operational mode
+
+- Valid Discord token
+- `GuildId` and all three channel IDs configured (non-zero, unique)
+- Valid nested settings objects (`ServerScheduleSettings`, `BotFeatureSettings`, `ServerLifecycleSettings`, `ServerLogParserSettings`)
+- Valid `server.bat` and existing PZ user-home directory (default or overridden)
 
 # Bot Commands
 The **!help** command can be used in any of the configured 3 channels, which the bot will respond to with the available command list for *that channel*.

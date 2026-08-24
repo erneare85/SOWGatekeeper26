@@ -9,18 +9,22 @@
     <Deterministic>true</Deterministic>
     <Product>SOW Gatekeeper 26</Product>
     <AssemblyTitle>SOW Gatekeeper 26</AssemblyTitle>
+    <StartupObject>StartupEntry</StartupObject>
     <Description>SOW Gatekeeper 26 — Project Zomboid Discord bot. https://github.com/erneare85/PZServerDiscordBot</Description>
     <Version>1.0.0.2</Version>
     <AssemblyVersion>1.0.0.2</AssemblyVersion>
     <FileVersion>1.0.0.2</FileVersion>
     <Copyright>Copyright © 2022</Copyright>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+  <PropertyGroup Condition="'$(ExportLocalization)'=='true'">
     <DefineConstants>$(DefineConstants);EXPORT_DEFAULT_LOCALIZATION</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Discord.Net" Version="3.18.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SOWGatekeeper26.Tests" />
   </ItemGroup>
 </Project>

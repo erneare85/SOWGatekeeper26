@@ -16,6 +16,14 @@ public static class DiscordUtility
     static Dictionary<string, List<KeyValuePair<string, string>>> commandList = new Dictionary<string, List<KeyValuePair<string, string>>>();
 
     /// <summary>
+    /// Caches a token resolved during startup preflight.
+    /// </summary>
+    public static void CacheResolvedToken(string token)
+    {
+        discordBotToken = token;
+    }
+
+    /// <summary>
     /// Returns the cached Discord bot token.
     /// Precedence: <c>EB_DISCORD_BOT_TOKEN</c> environment variable, then legacy <c>bot_token.txt</c>.
     /// The environment value is never written to disk.
@@ -38,85 +46,137 @@ public static class DiscordUtility
         return textChannel;
     }
 
-    public static async Task DoChannelCheck()
+    /// <summary>
+    /// Resets startup-owned Discord utility state for repeatable host runs.
+    /// </summary>
+    internal static void ResetStartupState()
     {
-        var guild = Application.Client.Guilds.ElementAt(0);
+        commandList.Clear();
+    }
 
-        if(Application.BotSettings.GuildId == 0)
+    /// <summary>
+    /// Evaluates configured channels without persistence or notifications.
+    /// </summary>
+    internal static ChannelCheckEvaluation EvaluateChannels()
+    {
+        ChannelCheckEvaluation evaluation = new ChannelCheckEvaluation
         {
-            Application.BotSettings.GuildId = guild.Id;
-            Application.BotSettings.Save();
+            Outcome = ChannelCheckOutcome.Complete
+        };
+
+        if (Application.Client?.Guilds == null || Application.Client.Guilds.Count < 1)
+        {
+            evaluation.Outcome = ChannelCheckOutcome.NoGuild;
+            return evaluation;
         }
 
-        bool warningMessage = false;
+        SocketGuild guild = Application.Client.Guilds.ElementAt(0);
+        evaluation.Guild = guild;
 
-        if(guild.TextChannels.Count < 1) return;
-
-    commandChannelCheck:
-        if(Application.BotSettings.CommandChannelId == 0)
+        if (Application.BotSettings.GuildId == 0)
         {
-            warningMessage = true;
-            await guild.TextChannels.ElementAt(0).SendMessageAsync(Localization.Get("warn_bot_conf_cmd_chan"));
-        }
-        else
-        {
-            SocketTextChannel textChannel = guild.GetTextChannel(Application.BotSettings.CommandChannelId);
-
-            if(textChannel == null)
-            {
-                Application.BotSettings.CommandChannelId = 0;
-                Application.BotSettings.Save();
-                goto commandChannelCheck;
-            }
+            evaluation.ShouldPersistGuildId = true;
+            evaluation.GuildIdToSet = guild.Id;
         }
 
-    logChannelCheck:
-        if(Application.BotSettings.LogChannelId == 0)
+        if (guild.TextChannels.Count < 1)
         {
-            warningMessage = true;
-            await guild.TextChannels.ElementAt(0).SendMessageAsync(Localization.Get("warn_bot_conf_log_chan"));
-        }
-        else
-        {
-            SocketTextChannel textChannel = guild.GetTextChannel(Application.BotSettings.LogChannelId);
-
-            if(textChannel == null)
-            {
-                Application.BotSettings.LogChannelId = 0;
-                Application.BotSettings.Save();
-                goto logChannelCheck;
-            }
-
-            await textChannel.SendMessageAsync(Localization.Get("info_bot_started").KeyFormat(("bot_name", Application.BotDisplayName), ("version", Application.BotVersion)));
+            evaluation.Outcome = ChannelCheckOutcome.NoChannels;
+            return evaluation;
         }
 
-    publicChannelCheck:
-        if(Application.BotSettings.PublicChannelId == 0)
-        {
-            warningMessage = true;
-            await guild.TextChannels.ElementAt(0).SendMessageAsync(Localization.Get("warn_bot_conf_pub_chan"));
-        }
-        else
-        {
-            SocketTextChannel textChannel = guild.GetTextChannel(Application.BotSettings.PublicChannelId);
+        evaluation.NoticeChannel = guild.TextChannels.ElementAt(0);
+        evaluation.CommandMissing = Application.BotSettings.CommandChannelId == 0;
+        evaluation.LogMissing = Application.BotSettings.LogChannelId == 0;
+        evaluation.PublicMissing = Application.BotSettings.PublicChannelId == 0;
 
-            if(textChannel == null)
-            {
-                Application.BotSettings.PublicChannelId = 0;
-                Application.BotSettings.Save();
-                goto publicChannelCheck;
-            }
+        if (!evaluation.CommandMissing && guild.GetTextChannel(Application.BotSettings.CommandChannelId) == null)
+        {
+            Application.BotSettings.CommandChannelId = 0;
+            evaluation.CommandMissing = true;
+            evaluation.Issues.Add("command");
         }
 
-        if(warningMessage)
+        if (!evaluation.LogMissing && guild.GetTextChannel(Application.BotSettings.LogChannelId) == null)
         {
-            Console.WriteLine(Localization.Get("warn_console_missing_conf").KeyFormat(("repo_url", Application.BotRepoURL)));
-            await guild.TextChannels.ElementAt(0).SendMessageAsync(Localization.Get("warn_bot_wont_accept_cmd"));
+            Application.BotSettings.LogChannelId = 0;
+            evaluation.LogMissing = true;
+            evaluation.Issues.Add("log");
         }
+
+        if (!evaluation.PublicMissing && guild.GetTextChannel(Application.BotSettings.PublicChannelId) == null)
+        {
+            Application.BotSettings.PublicChannelId = 0;
+            evaluation.PublicMissing = true;
+            evaluation.Issues.Add("public");
+        }
+
+        if (evaluation.CommandMissing || evaluation.LogMissing || evaluation.PublicMissing)
+            evaluation.Outcome = ChannelCheckOutcome.SetupRequired;
+
+        return evaluation;
+    }
+
+    /// <summary>
+    /// Validates configured channels after Ready without announcing operational availability.
+    /// </summary>
+    public static async Task<ChannelCheckResult> CheckChannelsAsync()
+    {
+        ChannelCheckEvaluation evaluation = EvaluateChannels();
+        if (evaluation.Outcome == ChannelCheckOutcome.NoGuild)
+            return new ChannelCheckResult(ChannelCheckOutcome.NoGuild);
+
+        if (evaluation.Outcome == ChannelCheckOutcome.NoChannels)
+            return new ChannelCheckResult(ChannelCheckOutcome.NoChannels);
+
+        if (evaluation.Outcome == ChannelCheckOutcome.Complete)
+            return new ChannelCheckResult(ChannelCheckOutcome.Complete);
+
+        List<string> warnings = new List<string>();
+        if (!ChannelCheckPersistence.TryPersist(evaluation))
+            warnings.Add("persist.failed");
+
+        warnings.AddRange(await ChannelCheckNotifier.TryNotifySetupRequiredAsync(evaluation));
+        return new ChannelCheckResult(ChannelCheckOutcome.SetupRequired, evaluation.Issues, warnings);
+    }
+
+    /// <summary>
+    /// Announces operational availability as a best-effort side effect.
+    /// </summary>
+    public static async Task<bool> TryAnnounceOperationalAvailabilityAsync()
+    {
+        try
+        {
+            if (Application.BotSettings.LogChannelId == 0)
+                return false;
+
+            SocketTextChannel textChannel = GetTextChannelById(Application.BotSettings.LogChannelId);
+            if (textChannel == null)
+                return false;
+
+            await textChannel.SendMessageAsync(
+                Localization.Get("info_bot_started").KeyFormat(
+                    ("bot_name", Application.BotDisplayName),
+                    ("version", Application.BotVersion)));
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [Obsolete("Use CheckChannelsAsync and TryAnnounceOperationalAvailabilityAsync.")]
+    public static async Task DoChannelCheck(bool announceOperationalAvailability = true)
+    {
+        ChannelCheckResult result = await CheckChannelsAsync();
+        if (announceOperationalAvailability && result.IsOperational)
+            await TryAnnounceOperationalAvailabilityAsync();
     }
 
     public static void OrganizeCommands()
     {
+        commandList.Clear();
         List<CommandInfo> commands = Application.Commands.Commands.ToList();
 
         foreach(CommandInfo command in commands)

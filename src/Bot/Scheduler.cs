@@ -56,8 +56,20 @@ public static class Scheduler
 
     public static void Stop()
     {
+        if (clock == null)
+            return;
+
         clock.Elapsed -= ClockElapsed;
         clock.Stop();
+    }
+
+    /// <summary>
+    /// Clears registered schedule items without disposing the timer.
+    /// </summary>
+    public static void Clear()
+    {
+        lock (scheduleLock)
+            scheduleItems.Clear();
     }
 
     public static void AddItem(ScheduleItem item)
@@ -90,6 +102,9 @@ public static class Scheduler
 
     private static void ClockElapsed(object sender, ElapsedEventArgs e)
     {
+        if (!ApplicationStartupFlags.IsOperational)
+            return;
+
         DateTime now = DateTime.Now;
         List<ScheduleItem> snapshot;
         lock (scheduleLock)
@@ -133,8 +148,11 @@ public static class Scheduler
 
     public static void Dispose()
     {
-        if(clock != null)
-            clock.Dispose();
+        if (clock == null)
+            return;
+
+        clock.Dispose();
+        clock = null;
     }
 
     public static uint GetIntervalFromTimes(List<string> scheduleTimes)

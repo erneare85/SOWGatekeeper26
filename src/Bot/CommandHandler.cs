@@ -11,6 +11,29 @@ public class CommandHandler
     private readonly DiscordSocketClient _client;
     private readonly CommandService      _commands;
     private readonly IServiceProvider    _services;
+    private Func<SocketMessage, Task> messageReceivedHandler;
+    private Func<Optional<CommandInfo>, ICommandContext, IResult, Task> commandExecutedHandler;
+    private bool handlersAttached;
+
+    /// <summary>
+    /// Optional test hook to simulate module registration failures.
+    /// </summary>
+    internal static Func<Assembly, IServiceProvider, Task> AddModulesHook { get; set; }
+
+    /// <summary>
+    /// Number of command pipeline attach operations performed.
+    /// </summary>
+    internal int HandlerAttachCount { get; private set; }
+
+    /// <summary>
+    /// Number of command pipeline detach operations performed.
+    /// </summary>
+    internal int HandlerDetachCount { get; private set; }
+
+    /// <summary>
+    /// Whether command event handlers are currently attached.
+    /// </summary>
+    internal bool HandlersAttached => handlersAttached;
 
     private bool IsBotConfigured()
     {
@@ -28,11 +51,67 @@ public class CommandHandler
     
     public async Task SetupAsync()
     {
-        _client.MessageReceived   += HandleCommandAsync;
-        _commands.CommandExecuted += OnCommandExecutedAsync; 
+        AttachHandlers();
+        try
+        {
+            if (AddModulesHook != null)
+                await AddModulesHook(Assembly.GetEntryAssembly(), _services);
+            else
+                await _commands.AddModulesAsync(assembly: Assembly.GetEntryAssembly(), services: _services);
+        }
+        catch
+        {
+            Teardown();
+            throw;
+        }
+    }
 
-        await _commands.AddModulesAsync(assembly: Assembly.GetEntryAssembly(), 
-                                        services: _services);
+    /// <summary>
+    /// Detaches command pipeline handlers idempotently.
+    /// </summary>
+    public void Teardown()
+    {
+        if (!handlersAttached)
+            return;
+
+        try
+        {
+            if (messageReceivedHandler != null)
+                _client.MessageReceived -= messageReceivedHandler;
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            if (commandExecutedHandler != null)
+                _commands.CommandExecuted -= commandExecutedHandler;
+        }
+        catch
+        {
+        }
+
+        messageReceivedHandler = null;
+        commandExecutedHandler = null;
+        handlersAttached = false;
+        HandlerDetachCount++;
+    }
+
+    /// <summary>
+    /// Attaches command pipeline handlers once per setup cycle.
+    /// </summary>
+    private void AttachHandlers()
+    {
+        if (handlersAttached)
+            return;
+
+        messageReceivedHandler = HandleCommandAsync;
+        commandExecutedHandler = OnCommandExecutedAsync;
+        _client.MessageReceived += messageReceivedHandler;
+        _commands.CommandExecuted += commandExecutedHandler;
+        handlersAttached = true;
+        HandlerAttachCount++;
     }
 
     private async Task OnCommandExecutedAsync(Optional<CommandInfo> command, ICommandContext context, IResult result)
