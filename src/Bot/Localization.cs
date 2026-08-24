@@ -170,10 +170,14 @@ public static class Localization
         
         // -------- !backup_server
         { "disc_cmd_backup_server_warn", "Cannot create a backup while server is running." },
-        { "disc_cmd_backup_server_ok", "Starting server backup. You can check the backup progress in log channel (<#{channel_id}>)." },
-        { "disc_cmd_backup_server_start", "Server backup started. Total of **{folder_count} folder(s)** will be backed up." },
-        { "disc_cmd_backup_server_item_done", "Backup of `{folder_name}` is completed. **({remaining_folder_count} folder left)**" },
-        { "disc_cmd_backup_server_finish", "Server backup is completed!" },
+        { "disc_cmd_backup_server_warn_already_running", "A server backup is already in progress. Please wait until it finishes." },
+        { "disc_cmd_backup_server_warn_cancelled", "Server backup was cancelled before completion." },
+        { "disc_cmd_backup_server_warn_source_missing", "Server backup failed because one or more required server folders are missing or inaccessible." },
+        { "disc_cmd_backup_server_warn_failed", "Server backup failed before a new snapshot could be published." },
+        { "disc_cmd_backup_server_start", "Server backup started. Total of **{folder_count} logical root(s)** will be captured into one snapshot." },
+        { "disc_cmd_backup_server_progress_finish", "Snapshot `{snapshot_name}` was published with **{entry_count} file(s)**." },
+        { "disc_cmd_backup_server_finish", "Server backup completed successfully. Published snapshot `{snapshot_name}` with **{entry_count} file(s)**." },
+        { "disc_cmd_backup_server_finish_warning", "Server backup completed successfully. Published snapshot `{snapshot_name}` with **{entry_count} file(s)**, but retention pruning reported a warning." },
 
         // -------- !localization
         { "disc_cmd_localization_embed_title", "Current Localization Information" },
@@ -250,6 +254,7 @@ public static class Localization
         // -------- !server_status
         { "disc_cmd_server_status_running", "Server is **running** :hamster:" },
         { "disc_cmd_server_status_backup", "Currently **server backup** is in progress. :wrench:" },
+        { "disc_cmd_server_status_restore", "Currently **server restore** is in progress. :wrench:" },
         { "disc_cmd_server_status_dead", "Server is **dead** :skull:" },
 
         // -------- !restart_time

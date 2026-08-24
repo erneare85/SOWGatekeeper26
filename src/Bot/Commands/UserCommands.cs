@@ -21,6 +21,8 @@ public class UserCommands : ModuleBase<SocketCommandContext>
         await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
         await Context.Channel.SendMessageAsync(ServerUtility.IsServerRunning() 
                                              ? Localization.Get("disc_cmd_server_status_running")
+                                             : ServerBackupCreator.IsRestoreRunning
+                                             ? Localization.Get("disc_cmd_server_status_restore")
                                              : ServerBackupCreator.IsRunning
                                              ? Localization.Get("disc_cmd_server_status_backup")
                                              : Localization.Get("disc_cmd_server_status_dead"));

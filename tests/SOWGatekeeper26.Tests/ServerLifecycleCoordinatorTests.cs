@@ -581,7 +581,8 @@ public class ServerLifecycleCoordinatorTests : IDisposable
             () => backupRunning,
             onStartConfirmed ?? (() => { }),
             registerProcess ?? (_ => { }),
-            clearRegisteredProcess ?? (() => { }));
+            clearRegisteredProcess ?? (() => { }),
+            new ServerBackupLifecycleGate());
     }
 
     private sealed class FakeServerProcessFactory : IServerProcessFactory

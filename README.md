@@ -15,6 +15,7 @@
     * [Warning](#warning)
 * [Bot Configuration](#bot-configuration)
   * [Server lifecycle](#server-lifecycle)
+  * [Server backups](#server-backups)
   * [Validated startup and exit codes](#validated-startup-and-exit-codes)
 * [Bot Commands](#bot-commands)
   * [Public Channel](#public-channel)
@@ -128,7 +129,33 @@ Settings are stored in `pzdiscordbot.conf` under `ServerLifecycleSettings`:
 
 Invalid persisted values are normalized back to the defaults above on each operation.
 
-### Validated startup and exit codes
+### Server backups
+`!backup_server` captures one **atomic snapshot** while the PZ server process is stopped. Backups and server starts are mutually exclusive through a shared lifecycle gate, so a start cannot begin during an admitted backup and a backup cannot begin while a start is in progress or the server is running.
+
+Published snapshots are stored by default in `./server_backup/` as `sowgatekeeper-snapshot-<UTC-timestamp>.zip`. Each archive contains the four logical roots (`db`, `server`, `Lua`, `Saves`) plus an embedded versioned manifest with SHA-256 inventory metadata. Publication is atomic: the bot writes a `*.zip.incomplete` temporary file, validates it, then renames it into place without deleting the previous valid snapshot first.
+
+Settings are stored in `pzdiscordbot.conf` under `ServerBackupSettings`:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `RetentionCount` | `5` | Number of valid published snapshots to keep after a successful backup. Range: 1–100. Never deletes the last valid snapshot when `RetentionCount >= 1`. |
+| `BackupDirectory` | empty | Optional override for the backup directory. Empty uses `./server_backup`. |
+
+**Legacy ZIP files** (`db.zip`, `server.zip`, `Lua.zip`, `Saves.zip`) from older bot versions are left untouched. Retention pruning applies only to the new `sowgatekeeper-snapshot-*.zip` family.
+
+#### Manual restore procedure
+There is no Discord restore command. To restore operationally:
+
+1. Stop the PZ server and wait until no backup is running (`!server_status` should not report backup in progress).
+2. Identify the desired published snapshot in the backup directory.
+3. Use the internal restore service (`ServerSnapshotRestorer`) from an operator script or maintenance shell that calls the bot assembly, or restore manually by extracting only after validating the manifest/checksums yourself.
+4. The restore service validates the archive, extracts to staging, verifies checksums again, then publishes by swapping target logical roots with rollback directories. On failure, it restores the previous on-disk state and removes only its own staging artifacts.
+
+If retention pruning fails after a successful publish, the new snapshot remains available and the command reports success with a warning.
+
+#### Backup outcomes
+Discord reports success only after validated publication. `AlreadyRunning`, active-server rejection, cancellation and creation/validation/publish failures return a safe failure message without exposing filesystem paths or technical exception text.
+
 
 Before connecting to Discord, starting schedules or auto-starting the PZ server, the bot runs a **preflight** pipeline:
 

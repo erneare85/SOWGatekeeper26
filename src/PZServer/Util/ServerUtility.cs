@@ -12,7 +12,7 @@ public static class ServerUtility
 
     public static bool CanStartServer()
     {
-        return !Lifecycle.IsServerRunning() && !ServerBackupCreator.IsRunning;
+        return !Lifecycle.IsServerRunning() && !ServerBackupCreator.IsExclusiveOperationRunning;
     }
 
     public static bool IsServerRunning()

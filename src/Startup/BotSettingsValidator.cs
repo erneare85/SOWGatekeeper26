@@ -48,6 +48,15 @@ public sealed class BotSettingsValidator
             ValidateLifecycleSettings(settings.ServerLifecycleSettings, diagnostics);
         }
 
+        if (settings.ServerBackupSettings == null)
+        {
+            diagnostics.Add(Error("settings.server_backup_settings.null", "ServerBackupSettings", "ServerBackupSettings is required."));
+        }
+        else
+        {
+            ValidateBackupSettings(settings.ServerBackupSettings, diagnostics);
+        }
+
         if (settings.ServerLogParserSettings == null)
         {
             diagnostics.Add(Error("settings.server_log_parser_settings.null", "ServerLogParserSettings", "ServerLogParserSettings is required."));
@@ -159,6 +168,30 @@ public sealed class BotSettingsValidator
                 "settings.workshop_restart_timer.below_minimum",
                 "ServerScheduleSettings.WorkshopItemUpdateRestartTimer",
                 "WorkshopItemUpdateRestartTimer must be at least 1 minute."));
+        }
+    }
+
+    private static void ValidateBackupSettings(ServerBackupSettings backupSettings, List<StartupDiagnostic> diagnostics)
+    {
+        if (!backupSettings.IsRetentionCountValid())
+        {
+            diagnostics.Add(Error(
+                "settings.backup.retention_count.out_of_range",
+                "ServerBackupSettings.RetentionCount",
+                "RetentionCount is outside the supported range."));
+        }
+
+        try
+        {
+            string backupDirectoryPath = ServerBackupSettings.ResolveNormalizedBackupDirectoryPath(backupSettings);
+            SystemServerSnapshotFileSystem.Production.EnsureBackupDirectoryPathAccessible(backupDirectoryPath);
+        }
+        catch (Exception)
+        {
+            diagnostics.Add(Error(
+                "settings.backup.directory.invalid",
+                "ServerBackupSettings.BackupDirectory",
+                "BackupDirectory could not be normalized to a valid path."));
         }
     }
 

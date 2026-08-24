@@ -13,6 +13,7 @@ public sealed class ServerLifecycleCoordinator
     private readonly IServerProcessFactory processFactory;
     private readonly IProcessDelay processDelay;
     private readonly Func<bool> isBackupRunning;
+    private readonly ServerBackupLifecycleGate backupLifecycleGate;
     private readonly Action onStartConfirmed;
     private readonly Action<IServerProcessHandle> registerProcess;
     private readonly Action clearRegisteredProcess;
@@ -26,10 +27,11 @@ public sealed class ServerLifecycleCoordinator
         : this(
             new SystemServerProcessFactory(),
             new SystemProcessDelay(),
-            () => ServerBackupCreator.IsRunning,
+            () => ServerBackupCreator.IsExclusiveOperationRunning,
             ServerUtility.ResetServerRestartInterval,
             RegisterProductionProcess,
-            ClearProductionProcess)
+            ClearProductionProcess,
+            ServerBackupLifecycleGate.Production)
     {
     }
 
@@ -42,11 +44,13 @@ public sealed class ServerLifecycleCoordinator
         Func<bool> isBackupRunning,
         Action onStartConfirmed,
         Action<IServerProcessHandle> registerProcess,
-        Action clearRegisteredProcess)
+        Action clearRegisteredProcess,
+        ServerBackupLifecycleGate backupLifecycleGate = null)
     {
         this.processFactory = processFactory ?? throw new ArgumentNullException(nameof(processFactory));
         this.processDelay = processDelay ?? throw new ArgumentNullException(nameof(processDelay));
         this.isBackupRunning = isBackupRunning ?? throw new ArgumentNullException(nameof(isBackupRunning));
+        this.backupLifecycleGate = backupLifecycleGate ?? ServerBackupLifecycleGate.Production;
         this.onStartConfirmed = onStartConfirmed ?? delegate { };
         this.registerProcess = registerProcess ?? throw new ArgumentNullException(nameof(registerProcess));
         this.clearRegisteredProcess = clearRegisteredProcess ?? throw new ArgumentNullException(nameof(clearRegisteredProcess));
@@ -288,42 +292,42 @@ public sealed class ServerLifecycleCoordinator
     private async Task<(ServerLifecycleResult result, bool invokeOnStartConfirmed)> StartWhileLockedAsync(
         CancellationToken cancellationToken)
     {
-        bool invokeOnStartConfirmed = false;
-
-        if (isBackupRunning())
-            return (new ServerLifecycleResult(ServerLifecycleOutcome.BlockedByBackup), false);
-
-        if (IsServerRunning())
-            return (new ServerLifecycleResult(ServerLifecycleOutcome.AlreadyStarted), false);
-
-        ServerLifecycleSettings settings = GetNormalizedSettings();
-        IServerProcessHandle startedProcess;
-
-        try
+        using (backupLifecycleGate.EnterStartAdmission())
         {
-            startedProcess = processFactory.Start(ServerBatchPath);
+            if (isBackupRunning())
+                return (new ServerLifecycleResult(ServerLifecycleOutcome.BlockedByBackup), false);
+
+            if (IsServerRunning())
+                return (new ServerLifecycleResult(ServerLifecycleOutcome.AlreadyStarted), false);
+
+            ServerLifecycleSettings settings = GetNormalizedSettings();
+            IServerProcessHandle startedProcess;
+
+            try
+            {
+                startedProcess = processFactory.Start(ServerBatchPath);
+            }
+            catch (Exception ex)
+            {
+                return (new ServerLifecycleResult(ServerLifecycleOutcome.StartFailed, ex), false);
+            }
+
+            if (startedProcess == null)
+                return (new ServerLifecycleResult(ServerLifecycleOutcome.StartFailed), false);
+
+            trackedProcess = startedProcess;
+            ServerLifecycleAuxiliarySupport.TryRun(registerProcess, startedProcess, "registerProcess");
+
+            await processDelay.DelayAsync(TimeSpan.FromSeconds(settings.StartConfirmationSeconds), cancellationToken);
+
+            if (trackedProcess.HasExited)
+            {
+                ClearTrackedProcess();
+                return (new ServerLifecycleResult(ServerLifecycleOutcome.ProcessExitedDuringConfirmation), false);
+            }
+
+            return (ServerLifecycleResult.Success(), true);
         }
-        catch (Exception ex)
-        {
-            return (new ServerLifecycleResult(ServerLifecycleOutcome.StartFailed, ex), false);
-        }
-
-        if (startedProcess == null)
-            return (new ServerLifecycleResult(ServerLifecycleOutcome.StartFailed), false);
-
-        trackedProcess = startedProcess;
-        ServerLifecycleAuxiliarySupport.TryRun(registerProcess, startedProcess, "registerProcess");
-
-        await processDelay.DelayAsync(TimeSpan.FromSeconds(settings.StartConfirmationSeconds), cancellationToken);
-
-        if (trackedProcess.HasExited)
-        {
-            ClearTrackedProcess();
-            return (new ServerLifecycleResult(ServerLifecycleOutcome.ProcessExitedDuringConfirmation), false);
-        }
-
-        invokeOnStartConfirmed = true;
-        return (ServerLifecycleResult.Success(), invokeOnStartConfirmed);
     }
 
     /// <summary>

@@ -35,6 +35,10 @@ namespace Settings
     {
     }
 
+    public class ServerBackupSettingsModel : global::ServerBackupSettings
+    {
+    }
+
     public class BotSettings
     {
         [JsonIgnore]
@@ -52,6 +56,7 @@ namespace Settings
         public ServerScheduleSettings  ServerScheduleSettings  = new ServerScheduleSettings();
         public BotFeatureSettings      BotFeatureSettings      = new BotFeatureSettings();
         public ServerLifecycleSettings ServerLifecycleSettings = new ServerLifecycleSettings();
+        public ServerBackupSettingsModel ServerBackupSettings = new ServerBackupSettingsModel();
 
         public Localization.LocalizationInfo LocalizationInfo = null;
 

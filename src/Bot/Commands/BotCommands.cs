@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 [RequireBotAdmin]
 public class BotCommands : ModuleBase<SocketCommandContext>
 {
+    private readonly ServerBackupCommandFlow backupCommandFlow = new ServerBackupCommandFlow();
     [Command("set_command_channel")]
     [Summary("Sets the channel for bot to work in. (!set_command_channel <channel tag>)")]
     public async Task SetCommandChannel(ISocketMessageChannel channel)
@@ -325,19 +326,71 @@ public class BotCommands : ModuleBase<SocketCommandContext>
     [Summary("Creates a backup of the server. Backup files can be found in \"server_backup\" folder in the directory where bot has been launched. (!backup_server)")]
     public async Task BackupServer()
     {
-        if(ServerUtility.IsServerRunning())
+        using (CreateCorrelationScope("backup_server"))
         {
-            await Context.Message.AddReactionAsync(EmojiList.RedCross);
-            await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_backup_server_warn"));
-            return;
+            Logger.WriteLog(string.Format("[BotCommands - backup_server] Backup requested by {0}", Context.User.ToString()));
+
+            ServerBackupCommandContext context = new ServerBackupCommandContext
+            {
+                ActorLabel = Context.User.ToString(),
+                GuildId = Context.Guild?.Id,
+                ChannelId = Context.Channel?.Id,
+                SendProgressStartAsync = SendBackupProgressStartAsync,
+                SendProgressFinishAsync = SendBackupProgressFinishAsync,
+                AddSuccessReactionAsync = () => Context.Message.AddReactionAsync(EmojiList.GreenCheck),
+                AddFailureReactionAsync = () => Context.Message.AddReactionAsync(EmojiList.RedCross),
+                SendChannelMessageAsync = message => Context.Channel.SendMessageAsync(message),
+                WriteSuccessLog = result => Logger.WriteLog(string.Format(
+                    "[BotCommands - backup_server] Backup completed. Snapshot={0}; entries={1}",
+                    result.PublishedSnapshotName,
+                    result.PublishedEntryCount)),
+                LogAuxiliaryFailure = message => Logger.WriteLog(message)
+            };
+
+            await backupCommandFlow.ExecuteAsync(context);
         }
+    }
 
-        Logger.WriteLog(string.Format("[BotCommands - backup_server] Caller: {0}", Context.User.ToString()));
-        await Context.Message.AddReactionAsync(EmojiList.GreenCheck);
-        
-        _ = Task.Run(async () => await ServerBackupCreator.Start());
+    /// <summary>
+    /// Sends best-effort backup progress start text to the configured log channel.
+    /// </summary>
+    private async Task SendBackupProgressStartAsync()
+    {
+        var logChannel = DiscordUtility.GetTextChannelById(Application.BotSettings.LogChannelId);
+        if (logChannel == null)
+            return;
 
-        await Context.Channel.SendMessageAsync(Localization.Get("disc_cmd_backup_server_ok").KeyFormat(("channel_id", Application.BotSettings.LogChannelId)));
+        await logChannel.SendMessageAsync(
+            Localization.Get("disc_cmd_backup_server_start").KeyFormat(
+                ("folder_count", ServerSnapshotLogicalRoots.RequiredRoots.Count)));
+    }
+
+    /// <summary>
+    /// Sends best-effort backup progress completion text to the configured log channel.
+    /// </summary>
+    private async Task SendBackupProgressFinishAsync(ServerBackupResult result)
+    {
+        var logChannel = DiscordUtility.GetTextChannelById(Application.BotSettings.LogChannelId);
+        if (logChannel == null)
+            return;
+
+        await logChannel.SendMessageAsync(
+            Localization.Get("disc_cmd_backup_server_progress_finish").KeyFormat(
+                ("snapshot_name", result.PublishedSnapshotName ?? "snapshot"),
+                ("entry_count", result.PublishedEntryCount)));
+    }
+
+    /// <summary>
+    /// Creates a Discord command correlation scope for the current handler.
+    /// </summary>
+    private IDisposable CreateCorrelationScope(string operation)
+    {
+        return OperationCorrelationContext.BeginScope(
+            "discord_command",
+            operation,
+            Context.User.ToString(),
+            Context.Guild?.Id,
+            Context.Channel?.Id);
     }
 
     [Command("localization")]
